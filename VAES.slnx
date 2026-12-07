@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VAES.Core/VAES.Core.csproj" />
+    <Project Path="src/VAES.Sandbox/VAES.Sandbox.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VAES.Tests/VAES.Tests.csproj" />
+  </Folder>
+</Solution>
