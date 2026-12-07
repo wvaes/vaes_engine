@@ -19,6 +19,7 @@ public class Engine
     private readonly World _world = new();
     private Entity _player = null!;
     private Entity _obstacle = null!;
+    private Entity _vincenzo = null!;
     
     private readonly MovementSystem _movementSystem = new();
     private readonly RenderingSystem _renderingSystem = new();
@@ -96,15 +97,32 @@ public class Engine
             Scale = new Vector3(2.5f, 5.0f, 2.5f)
         };
         transformObstacle.Position = new Vector3(0, transformObstacle.Scale.Y / 2, -5);
-        Velocity velocity = new Velocity()
-        {
-            Linear = new Vector3(5, 0, 0)
-        };
-        Patrol patrol = new Patrol();
         _world.AddComponent(_obstacle, transformObstacle);
-        _world.AddComponent(_obstacle, velocity);
-        _world.AddComponent(_obstacle, patrol);
+        _world.AddComponent(_obstacle, new Velocity()
+        {
+            Linear = new Vector3(_speed,0,0)
+        });
+        _world.AddComponent(_obstacle, new Patrol());
         _world.AddComponent(_obstacle, new Renderable());
+
+        _vincenzo = _world.CreateEntity();
+        Transform transformVincenzo = new Transform()
+        {
+            Position = new Vector3(0,7,0)
+        };
+        _world.AddComponent(_vincenzo, new Velocity()
+        {
+            Linear = new Vector3(1.0f, 0,0)
+        });
+        _world.AddComponent(_vincenzo, transformVincenzo);
+        _world.AddComponent(_vincenzo, new Patrol()
+        {
+            
+        });
+        _world.AddComponent(_vincenzo, new Renderable()
+        {
+            Color = Color.Pink,
+        });
         //
         
         _camera = new Camera3D()

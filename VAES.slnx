@@ -4,6 +4,6 @@
     <Project Path="src/VAES.Sandbox/VAES.Sandbox.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/VAES.Tests/VAES.Tests.csproj" />
+    <Project Path="tests/VAES.Core.Tests/VAES.Core.Tests.csproj" />
   </Folder>
 </Solution>
