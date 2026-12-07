@@ -1,1 +1,4 @@
-﻿Console.WriteLine("Hello, World!");
+﻿using VAES.Core;
+
+Engine engine = new Engine();
+engine.Run();
