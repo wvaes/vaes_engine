@@ -24,6 +24,8 @@ public class Engine
     private readonly MovementSystem _movementSystem = new();
     private readonly RenderingSystem _renderingSystem = new();
     private readonly PatrolSystem _patrolSystem = new();
+    private readonly PhysicsSystem _physicsSystem = new();
+    private readonly CollisionSystem _collisionSystem = new();
     
     private Vector3 _direction;
     private Vector3 _normalizedDirection;
@@ -79,50 +81,31 @@ public class Engine
         
         //
         _player = _world.CreateEntity();
-        Transform transformPlayer = new Transform()
-        {
-            Scale = new Vector3(2.5f, 5.0f, 2.5f)
-        };
+        Transform transformPlayer = new Transform() { Scale = new Vector3(2.5f, 5.0f, 2.5f) };
         transformPlayer.Position = new Vector3(0, transformPlayer.Scale.Y / 2, 0);
         _world.AddComponent(_player, transformPlayer);
         _world.AddComponent(_player, new Velocity());
-        _world.AddComponent(_player, new Renderable()
-        {
-            Color = Color.Blue,
-        });
+        _world.AddComponent(_player, new RigidBody() { UseGravity = false, IsStatic = false });
+        _world.AddComponent(_player, new BoxCollider() { Size = transformPlayer.Scale });
+        _world.AddComponent(_player, new Renderable() { Color = Color.Blue, });
         
         _obstacle = _world.CreateEntity();
-        Transform transformObstacle = new Transform()
-        {
-            Scale = new Vector3(2.5f, 5.0f, 2.5f)
-        };
+        Transform transformObstacle = new Transform() { Scale = new Vector3(2.5f, 5.0f, 2.5f) };
         transformObstacle.Position = new Vector3(0, transformObstacle.Scale.Y / 2, -5);
         _world.AddComponent(_obstacle, transformObstacle);
-        _world.AddComponent(_obstacle, new Velocity()
-        {
-            Linear = new Vector3(_speed,0,0)
-        });
+        _world.AddComponent(_obstacle, new RigidBody() { UseGravity = false, IsStatic = true });
+        _world.AddComponent(_obstacle, new BoxCollider());
+        _world.AddComponent(_obstacle, new Velocity());
         _world.AddComponent(_obstacle, new Patrol());
         _world.AddComponent(_obstacle, new Renderable());
 
         _vincenzo = _world.CreateEntity();
-        Transform transformVincenzo = new Transform()
-        {
-            Position = new Vector3(0,7,0)
-        };
-        _world.AddComponent(_vincenzo, new Velocity()
-        {
-            Linear = new Vector3(1.0f, 0,0)
-        });
+        Transform transformVincenzo = new Transform() { Position = new Vector3(0,7,0) };
+        _world.AddComponent(_vincenzo, new Velocity());
+        _world.AddComponent(_vincenzo, new RigidBody());
+        _world.AddComponent(_vincenzo, new BoxCollider() { Size = Vector3.One });
         _world.AddComponent(_vincenzo, transformVincenzo);
-        _world.AddComponent(_vincenzo, new Patrol()
-        {
-            
-        });
-        _world.AddComponent(_vincenzo, new Renderable()
-        {
-            Color = Color.Pink,
-        });
+        _world.AddComponent(_vincenzo, new Renderable() { Color = Color.Pink, });
         //
         
         _camera = new Camera3D()
@@ -137,8 +120,10 @@ public class Engine
 
     private void Update(double deltaTime)
     {
-        _patrolSystem.Update(_world);
+        //_patrolSystem.Update(_world);
+        _physicsSystem.Update(_world, deltaTime);
         _movementSystem.Update(_world, deltaTime);
+        _collisionSystem.Update(_world);
     }
 
     private void UpdateCamera()
