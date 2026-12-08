@@ -7,8 +7,9 @@ namespace VAES.Core.Systems;
 public class CollisionSystem
 {
     private const float GroundHeight = 0.0f;
+    private const float BounceThreshold = 0.5f; 
 
-    public void Update(World world)
+    public void Update(World world, double deltaTime)
     {
         foreach (Entity entity in world.GetEntitiesWith<RigidBody>())
         {
@@ -28,14 +29,20 @@ public class CollisionSystem
                             transform.Position = new Vector3(transform.Position.X, GroundHeight + collider.Size.Y / 2 - collider.Offset.Y, transform.Position.Z);
                             if (velocity.Linear.Y < 0)
                             {
-                                velocity.Linear = new Vector3(velocity.Linear.X, 0, velocity.Linear.Z);
+                                Vector3 linear = velocity.Linear;
+                                linear.Y = CalculateBounceVelocity(linear.Y, collider.Material.Restitution);
+                                velocity.Linear = linear;
+                            }
+
+                            if (rigidBody.UseGravity && velocity.Linear.Y <= 0)
+                            {
+                                ApplyGroundFriction(velocity, collider.Material.Friction, deltaTime);
                             }
                         }
                     }
                 }
             }
         }
-
         CheckEntityCollisions(world);
     }
 
@@ -153,24 +160,99 @@ public class CollisionSystem
         Transform transformA = world.GetComponent<Transform>(entityA);
         Transform transformB = world.GetComponent<Transform>(entityB);
 
-        bool staticA = IsStatic(world, entityA);
-        bool staticB = IsStatic(world, entityB);
+        float inverseMassaA = GetInverseMass(world, entityA);
+        float inverseMassaB = GetInverseMass(world, entityB);
+        float totalInverseMass = inverseMassaA + inverseMassaB;
 
-        if (!staticA && staticB)
+        if (totalInverseMass == 0)
         {
-            transformA.Position += correction;
+            return;
         }
-        else if (staticA && !staticB)
-        {
-            transformB.Position -= correction;
-        }
-        else if (!staticA && !staticB)
-        {
-            transformA.Position += correction / 2;
-            transformB.Position -= correction / 2;
-        }
+        
+        float weightA = inverseMassaA / totalInverseMass;
+        float weightB = inverseMassaB / totalInverseMass;
+
+        transformA.Position += correction * weightA;
+        transformB.Position -= correction * weightB;
     }
 
+    private void ResolveImpulse(World world, Entity entityA, Entity entityB, Vector3 correction)
+    {
+        if (correction == Vector3.Zero)
+        {
+            return;
+        }
+        
+        Vector3 normal = Vector3.Normalize(correction);
+        float inverseMassaA = GetInverseMass(world, entityA);
+        float inverseMassaB = GetInverseMass(world, entityB);
+        float totalInverseMass = inverseMassaA + inverseMassaB;
+        
+        if (totalInverseMass == 0)
+        {
+            return;
+        }
+
+        Vector3 velocityA = Vector3.Zero;
+        Vector3 velocityB = Vector3.Zero;
+
+        if (world.HasComponent<Velocity>(entityA))
+        {
+            velocityA = world.GetComponent<Velocity>(entityA).Linear;
+        }
+
+        if (world.HasComponent<Velocity>(entityB))
+        {
+            velocityB = world.GetComponent<Velocity>(entityB).Linear;
+        }
+
+        Vector3 relativeVelocity = velocityA - velocityB;
+        float velocityAlongNormal = Vector3.Dot(relativeVelocity, normal);
+        if (velocityAlongNormal >= 0)
+        {
+            return;
+        }
+
+        BoxCollider colliderA = world.GetComponent<BoxCollider>(entityA);
+        BoxCollider colliderB = world.GetComponent<BoxCollider>(entityB);
+        float restitution = MathF.Min(colliderA.Material.Restitution, colliderB.Material.Restitution);
+        if (MathF.Abs(velocityAlongNormal) < BounceThreshold)
+        {
+            restitution = 0;
+        }
+
+        float impulseMagnitude = -(1 + restitution) * velocityAlongNormal / totalInverseMass;
+        Vector3 impulse = normal * impulseMagnitude;
+
+        ApplyImpulse(world, entityA, impulse, inverseMassaA);
+        ApplyImpulse(world, entityB, -impulse, inverseMassaB);
+
+        Vector3 tangent = relativeVelocity - (velocityAlongNormal * normal);
+        if (tangent.LengthSquared() < 0.000001f)
+        {
+            return;
+        }
+
+        tangent = Vector3.Normalize(tangent);
+        float velocityAlongTangent = Vector3.Dot(relativeVelocity, tangent);
+        float frictionImpulseMagnitude = -velocityAlongTangent / totalInverseMass;
+        float friction = MathF.Sqrt(colliderA.Material.Friction * colliderB.Material.Friction);
+        float maxFriction = impulseMagnitude * friction;
+        frictionImpulseMagnitude = Math.Clamp(frictionImpulseMagnitude, -maxFriction, maxFriction);
+        Vector3 frictionImpulse = tangent * frictionImpulseMagnitude;
+
+        ApplyImpulse(world, entityA, frictionImpulse, inverseMassaA);
+        ApplyImpulse(world, entityB, -frictionImpulse, inverseMassaB);
+    }
+
+    private void ApplyImpulse(World world, Entity entity, Vector3 impulse, float inverseMass)
+    {
+        if (inverseMass > 0 && world.HasComponent<Velocity>(entity))
+        {
+            Velocity velocityComponent = world.GetComponent<Velocity>(entity);
+            velocityComponent.Linear += impulse * inverseMass;
+        }
+    }
     private void ResolveCollision(World world, Entity entityA, Entity entityB)
     {
         Transform transformA = world.GetComponent<Transform>(entityA);
@@ -192,33 +274,49 @@ public class CollisionSystem
 
         Vector3 correction = GetCorrection(overlap, centerA, centerB);
         ApplyCorrection(world, entityA, entityB, correction);
-        CorrectVelocity(world, entityA, correction);
-        CorrectVelocity(world, entityB, -correction);
+        ResolveImpulse(world, entityA, entityB, correction);
     }
 
-    private void CorrectVelocity(World world, Entity entity, Vector3 correction)
+    private float CalculateBounceVelocity(float velocity, float restitution)
     {
-        if (IsStatic(world, entity) || !world.HasComponent<Velocity>(entity))
+        if (MathF.Abs(velocity) < BounceThreshold)
+        {
+            return 0;
+        }
+        
+        return -velocity * restitution;
+    }
+
+    private void ApplyGroundFriction(Velocity velocity, float friction, double deltaTime)
+    {
+        Vector3 horizontalVelocity = new Vector3(velocity.Linear.X, 0, velocity.Linear.Z);
+        float speed = horizontalVelocity.Length();
+        if (speed == 0)
         {
             return;
         }
 
-        Velocity velocity = world.GetComponent<Velocity>(entity);
-        Vector3 linear = velocity.Linear;
+        float reduction = friction * 9.81f * (float)deltaTime;
+        float newSpeed = MathF.Max(0.0f, speed - reduction);
+        
+        Vector3 direction = Vector3.Normalize(horizontalVelocity);
+        Vector3 newHorizontalVelocity = direction * newSpeed;
+        
+        velocity.Linear = new Vector3(newHorizontalVelocity.X, velocity.Linear.Y, newHorizontalVelocity.Z);
+    }
 
-        if (correction.X != 0 && linear.X * correction.X < 0)
+    private float GetInverseMass(World world, Entity entity)
+    {
+        if (IsStatic(world, entity))
         {
-            linear.X = 0;
-        }
-        else if (correction.Y != 0 && linear.Y * correction.Y < 0)
-        {
-            linear.Y = 0;
-        }
-        else if (correction.Z != 0 && linear.Z * correction.Z < 0)
-        {
-            linear.Z = 0;
+            return 0;
         }
 
-        velocity.Linear = linear;
+        RigidBody rigidBody = world.GetComponent<RigidBody>(entity);
+        if (rigidBody.Mass <= 0)
+        {
+            throw new InvalidOperationException("Rigidbody mass must be greater or equal to 0.");
+        }
+        return 1.0f / rigidBody.Mass;
     }
 }
