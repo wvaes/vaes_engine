@@ -8,6 +8,15 @@ public class MovementSystem
     {
         foreach (Entity entity in world.GetEntitiesWith<Velocity>())
         {
+            if (world.HasComponent<RigidBody>(entity))
+            {
+                RigidBody rigidBody = world.GetComponent<RigidBody>(entity);
+                if (rigidBody.IsStatic)
+                {
+                    continue;
+                }
+            }
+            
             if (world.HasComponent<Transform>(entity))
             {
                 Velocity velocity = world.GetComponent<Velocity>(entity);
