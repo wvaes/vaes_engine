@@ -23,7 +23,7 @@ Its a long-term project to create my own rpg with low-poly and atmospheric envir
 - [x] 3D rendering
 - [x] Entity Component System
 - [x] Physics integration
-- [ ] Material interactions
+- [x] Material interactions
 - [ ] Environmental simulation
 - [ ] Autonomous NPCs
 - [ ] World persistence
