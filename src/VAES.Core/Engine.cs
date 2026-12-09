@@ -18,14 +18,18 @@ public class Engine
 
     private readonly World _world = new();
     private Entity _player = null!;
-    private Entity _obstacle = null!;
-    private Entity _vincenzo = null!;
+    private Entity _obstacle1 = null!;
+    private Entity _obstacle2 = null!;
+    private Entity _obstacle3 = null!;
+    private Entity _obstacle4 = null!;
     
     private readonly MovementSystem _movementSystem = new();
     private readonly RenderingSystem _renderingSystem = new();
     private readonly PatrolSystem _patrolSystem = new();
     private readonly PhysicsSystem _physicsSystem = new();
     private readonly CollisionSystem _collisionSystem = new();
+    private readonly TemperatureSystem _temperatureSystem = new();
+    private readonly CombustionSystem _combustionSystem = new();
     
     private Vector3 _direction;
     private Vector3 _normalizedDirection;
@@ -88,24 +92,31 @@ public class Engine
         _world.AddComponent(_player, new RigidBody() { UseGravity = false, IsStatic = false, Mass = 10000000.0f});
         _world.AddComponent(_player, new BoxCollider() { Size = transformPlayer.Scale });
         _world.AddComponent(_player, new Renderable() { Color = Color.Blue, });
-        
-        _obstacle = _world.CreateEntity();
-        Transform transformObstacle = new Transform() { Scale = new Vector3(2, 2, 2) };
-        transformObstacle.Position = new Vector3(0, 10, 0);
-        _world.AddComponent(_obstacle, transformObstacle);
-        _world.AddComponent(_obstacle, new Velocity() { Linear = new Vector3(0,5,0)});
-        _world.AddComponent(_obstacle, new RigidBody() { UseGravity = true, IsStatic = false, Mass = 1});
-        _world.AddComponent(_obstacle, new BoxCollider() { Size = new Vector3(2, 2, 2), Material = PhysicsMaterials.Rubber});
-        _world.AddComponent(_obstacle, new Renderable());
 
-        _vincenzo = _world.CreateEntity();
-        Transform transformVincenzo = new Transform() { Scale = new Vector3(1,1,1)};
-        transformVincenzo.Position = new Vector3(-5, 2.5f, 5);
-        _world.AddComponent(_vincenzo, new RigidBody() { Mass = 10, IsStatic = false, UseGravity = true});
-        _world.AddComponent(_vincenzo, new Velocity() { Linear = new Vector3(5,0,0) });
-        _world.AddComponent(_vincenzo, new BoxCollider() { Size = new Vector3(1,1,1), Material = new PhysicsMaterial() { Restitution = 0.0f, Friction = 0.1f }});
-        _world.AddComponent(_vincenzo, transformVincenzo);
-        _world.AddComponent(_vincenzo, new Renderable() { Color = Color.Pink });
+        for (int i = 0; i < 4; i++)
+        {
+            float initialTemperature;
+            Color color = new Color();
+            Entity entity = _world.CreateEntity();
+            if (i == 0)
+            {
+                initialTemperature = 350.0f;
+            }
+            else
+            {
+                initialTemperature = 20.0f;
+                color = Color.Green;
+            }
+            Transform transform = new Transform() { Scale = new Vector3(1, 1, 1) };
+            transform.Position = new Vector3(i * 2, 0.5f, 5);
+            _world.AddComponent(entity, transform);
+            _world.AddComponent(entity, new Velocity() { Linear = new Vector3(0,5,0)});
+            _world.AddComponent(entity, new RigidBody() { UseGravity = true, IsStatic = true, Mass = 1});
+            _world.AddComponent(entity, new BoxCollider() { Size = new Vector3(1,1,1), Material = PhysicsMaterials.Rubber});
+            _world.AddComponent(entity, new Renderable() { Color = color });
+            _world.AddComponent(entity, new Combustible() { IgnitionTemperature = 300 });
+            _world.AddComponent(entity, new Temperature() { Celsius = initialTemperature });
+        }
         //
         
         _camera = new Camera3D()
@@ -124,6 +135,8 @@ public class Engine
         _physicsSystem.Update(_world, deltaTime);
         _movementSystem.Update(_world, deltaTime);
         _collisionSystem.Update(_world, deltaTime);
+        _combustionSystem.Update(_world, deltaTime);
+        _temperatureSystem.Update(_world, deltaTime);
     }
 
     private void UpdateCamera()
@@ -196,11 +209,18 @@ public class Engine
     {
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Color.Black);
+        
         UpdateCamera();
+        
         Raylib.BeginMode3D(_camera);
-        Raylib.DrawGrid(20,1.0f);
+        
         _renderingSystem.Render(_world);
+        Raylib.DrawGrid(100,1.0f);
+        
         Raylib.EndMode3D();
+        
+        _renderingSystem.RenderTemperatures(_world, _camera);
+        
         Raylib.DrawFPS(10,10);
         Raylib.EndDrawing();
     }
