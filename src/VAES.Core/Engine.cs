@@ -4,6 +4,7 @@ using Raylib_cs;
 using VAES.Core.Components;
 using VAES.Core.ECS;
 using VAES.Core.Systems;
+using VAES.Core.Persistence;
 using Transform = VAES.Core.Components.Transform;
 
 namespace VAES.Core;
@@ -16,13 +17,22 @@ public class Engine
     private readonly Vector3 _cameraOffset = new Vector3(10, 10, 10);
     private bool _freeCamera;
 
-    private readonly World _world = new();
+    private World _world = new();
+    private readonly WorldSerializer _worldSerializer = new();
+    private static readonly string SaveDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "VAES",
+        "Saves"
+    );
+    private static readonly string SaveFilePath = Path.Combine(SaveDirectory, "world.json");
+    
     private Entity _player = null!;
     private Entity _obstacle1 = null!;
     private Entity _obstacle2 = null!;
     private Entity _obstacle3 = null!;
     private Entity _obstacle4 = null!;
     private Entity _waterZone = null!;
+    private Entity _npc = null!;
     
     private readonly MovementSystem _movementSystem = new();
     private readonly RenderingSystem _renderingSystem = new();
@@ -33,6 +43,7 @@ public class Engine
     private readonly CombustionSystem _combustionSystem = new();
     private readonly MoistureSystem _moistureSystem = new();
     private readonly WaterSystem _waterSystem = new();
+    private readonly NpcSystem _npcSystem = new();
     
     private Vector3 _direction;
     private Vector3 _normalizedDirection;
@@ -80,6 +91,7 @@ public class Engine
 
     private void Initialize()
     {
+        Directory.CreateDirectory(SaveDirectory);
         //
         _isRunning = true;
         Console.WriteLine("[VAES] Initializing engine...");
@@ -88,6 +100,7 @@ public class Engine
         
         //
         _player = _world.CreateEntity();
+        _world.AddComponent(_player, new Player());
         Transform transformPlayer = new Transform() { Scale = new Vector3(2.5f, 5.0f, 2.5f) };
         transformPlayer.Position = new Vector3(0, 2.5f, 10);
         _world.AddComponent(_player, transformPlayer);
@@ -95,7 +108,7 @@ public class Engine
         _world.AddComponent(_player, new RigidBody() { UseGravity = false, IsStatic = false, Mass = 10000000.0f});
         _world.AddComponent(_player, new BoxCollider() { Size = transformPlayer.Scale });
         _world.AddComponent(_player, new Renderable() { Color = Color.Red, });
-        _world.AddComponent(_player, new Temperature());
+        _world.AddComponent(_player, new Temperature() { Celsius = 500.0f });
         _world.AddComponent(_player, new Moisture());
         _world.AddComponent(_player, new Combustible());
 
@@ -133,7 +146,40 @@ public class Engine
         _world.AddComponent(_waterZone, new BoxCollider() { Size = new Vector3(5, 1, 5), IsTrigger = true });
         _world.AddComponent(_waterZone, new Renderable() { Color = new Color(0, 100, 255, 80) });
         _world.AddComponent(_waterZone, new Water());
+
+        _npc = _world.CreateEntity();
+        _world.AddComponent(_npc, new Transform() { Position = new Vector3(-5, 0.5f, 5), Scale = Vector3.One });
+        _world.AddComponent(_npc, new Velocity());
+        _world.AddComponent(_npc, new RigidBody() { UseGravity = false, IsStatic = false });
+        _world.AddComponent(_npc, new BoxCollider() { Size = Vector3.One });
+        _world.AddComponent(_npc, new Renderable() { Color = Color.Purple });
+        _world.AddComponent(_npc, new Npc());
+        _world.AddComponent(_npc, new Temperature());
+        _world.AddComponent(_npc, new Moisture());
+        _world.AddComponent(_npc, new Combustible());
         
+        Entity obstacle = _world.CreateEntity();
+
+        Transform obstacleTransform = new Transform()
+        {
+            Position = new Vector3(-3.5f, 1.5f, 3.5f),
+            Scale = new Vector3(3.0f, 3.0f, 1.0f)
+        };
+
+        _world.AddComponent(obstacle, obstacleTransform);
+        _world.AddComponent(obstacle, new BoxCollider()
+        {
+            Size = obstacleTransform.Scale
+        });
+        _world.AddComponent(obstacle, new RigidBody()
+        {
+            UseGravity = false,
+            IsStatic = true
+        });
+        _world.AddComponent(obstacle, new Renderable()
+        {
+            Color = Color.Gray
+        });
         //
         
         _camera = new Camera3D()
@@ -149,6 +195,7 @@ public class Engine
     private void Update(double deltaTime)
     {
         //_patrolSystem.Update(_world);
+        _npcSystem.Update(_world, deltaTime);
         _physicsSystem.Update(_world, deltaTime);
         _movementSystem.Update(_world, deltaTime);
         _collisionSystem.Update(_world, deltaTime);
@@ -156,6 +203,38 @@ public class Engine
         _waterSystem.Update(_world, deltaTime);
         _combustionSystem.Update(_world, deltaTime);
         _temperatureSystem.Update(_world, deltaTime);
+    }
+
+    private void LoadWorld()
+    {
+        try
+        {
+            World loadedWorld = _worldSerializer.Load(SaveFilePath);
+            Entity loadedPlayer = loadedWorld.GetEntitiesWith<Player>().Single();
+            
+            _world = loadedWorld;
+            _player = loadedPlayer;
+            
+            Console.WriteLine("[VAES] World loaded successfully.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VAES] Failed to load world: {ex.Message}");
+        }
+    }
+
+    private void SaveWorld()
+    {
+        try
+        {
+            _worldSerializer.Save(_world, SaveFilePath);
+            Console.WriteLine("[VAES] World saved successfully.");
+            Console.WriteLine(Path.GetFullPath(SaveFilePath));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VAES] Failed to save world: {ex.Message}");
+        }
     }
 
     private void UpdateCamera()
@@ -204,6 +283,16 @@ public class Engine
         if (Raylib.IsKeyPressed(KeyboardKey.F1))
         {
             _freeCamera = !_freeCamera;
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F5))
+        {
+            SaveWorld();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F9))
+        {
+            LoadWorld();
         }
         
         if (_direction.Length() > 0)
