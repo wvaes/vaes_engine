@@ -63,6 +63,12 @@ public class RenderingSystem
                     Moisture moisture = world.GetComponent<Moisture>(entity);
                     text += $"\nMoisture: {moisture.Level * 100.0f:F1}%";
                 }
+
+                if (world.HasComponent<Npc>(entity))
+                {
+                    Npc npc = world.GetComponent<Npc>(entity);
+                    text += $"\nState: {npc.State}";
+                }
                 int fontsize = 25;
                 int textWidth = Raylib.MeasureText(text, fontsize);
                 Raylib.DrawText(text, (int)screenPosition.X - textWidth / 2, (int)screenPosition.Y, fontsize, Color.White);
