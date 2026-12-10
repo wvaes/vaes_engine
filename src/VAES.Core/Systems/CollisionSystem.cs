@@ -21,7 +21,7 @@ public class CollisionSystem
                     Velocity velocity = world.GetComponent<Velocity>(entity);
                     RigidBody rigidBody = world.GetComponent<RigidBody>(entity);
                     BoxCollider collider = world.GetComponent<BoxCollider>(entity);
-                    if (!rigidBody.IsStatic)
+                    if (!rigidBody.IsStatic && !collider.IsTrigger)
                     {
                         float bottom = transform.Position.Y + collider.Offset.Y - collider.Size.Y / 2;
                         if (bottom < GroundHeight)
@@ -72,6 +72,14 @@ public class CollisionSystem
             {
                 Entity entityA = entities[i];
                 Entity entityB = entities[j];
+
+                BoxCollider colliderA = world.GetComponent<BoxCollider>(entityA);
+                BoxCollider colliderB = world.GetComponent<BoxCollider>(entityB);
+
+                if (colliderA.IsTrigger || colliderB.IsTrigger)
+                {
+                    continue;
+                }
 
                 if (world.HasComponent<Transform>(entityA) && world.HasComponent<Transform>(entityB))
                 {
