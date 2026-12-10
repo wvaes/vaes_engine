@@ -31,6 +31,15 @@ public class RenderingSystem
                         {
                             color = Color.DarkGray;
                         }
+
+                        if (world.HasComponent<Moisture>(entity))
+                        {
+                            Moisture moisture = world.GetComponent<Moisture>(entity);
+                            if (moisture.Level >= 0.7f)
+                            {
+                                color = Color.Blue;
+                            }
+                        }
                     }
                     Raylib.DrawCubeV(transform.Position, transform.Scale, color); 
                 }
@@ -46,9 +55,14 @@ public class RenderingSystem
             {
                 Temperature temperature = world.GetComponent<Temperature>(entity);
                 Transform transform = world.GetComponent<Transform>(entity);
-                Vector3 textPosition = new Vector3(transform.Position.X, transform.Position.Y + transform.Scale.Y / 2 + 0.5f, transform.Position.Z);
+                Vector3 textPosition = new Vector3(transform.Position.X, transform.Position.Y + transform.Scale.Y / 2 + 2f, transform.Position.Z);
                 Vector2 screenPosition = Raylib.GetWorldToScreen(textPosition, camera);
                 string text = $"{temperature.Celsius:F1} °C";
+                if (world.HasComponent<Moisture>(entity))
+                {
+                    Moisture moisture = world.GetComponent<Moisture>(entity);
+                    text += $"\nMoisture: {moisture.Level * 100.0f:F1}%";
+                }
                 int fontsize = 25;
                 int textWidth = Raylib.MeasureText(text, fontsize);
                 Raylib.DrawText(text, (int)screenPosition.X - textWidth / 2, (int)screenPosition.Y, fontsize, Color.White);

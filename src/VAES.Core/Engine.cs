@@ -22,6 +22,7 @@ public class Engine
     private Entity _obstacle2 = null!;
     private Entity _obstacle3 = null!;
     private Entity _obstacle4 = null!;
+    private Entity _waterZone = null!;
     
     private readonly MovementSystem _movementSystem = new();
     private readonly RenderingSystem _renderingSystem = new();
@@ -30,6 +31,8 @@ public class Engine
     private readonly CollisionSystem _collisionSystem = new();
     private readonly TemperatureSystem _temperatureSystem = new();
     private readonly CombustionSystem _combustionSystem = new();
+    private readonly MoistureSystem _moistureSystem = new();
+    private readonly WaterSystem _waterSystem = new();
     
     private Vector3 _direction;
     private Vector3 _normalizedDirection;
@@ -91,32 +94,46 @@ public class Engine
         _world.AddComponent(_player, new Velocity());
         _world.AddComponent(_player, new RigidBody() { UseGravity = false, IsStatic = false, Mass = 10000000.0f});
         _world.AddComponent(_player, new BoxCollider() { Size = transformPlayer.Scale });
-        _world.AddComponent(_player, new Renderable() { Color = Color.Blue, });
+        _world.AddComponent(_player, new Renderable() { Color = Color.Red, });
+        _world.AddComponent(_player, new Temperature());
+        _world.AddComponent(_player, new Moisture());
+        _world.AddComponent(_player, new Combustible());
 
         for (int i = 0; i < 4; i++)
         {
             float initialTemperature;
-            Color color = new Color();
+            float initialMoisture;
+            Color color = Color.Blue;
             Entity entity = _world.CreateEntity();
             if (i == 0)
             {
-                initialTemperature = 350.0f;
+                initialTemperature = 1000.0f;
+                initialMoisture = 0.0f;
             }
             else
             {
                 initialTemperature = 20.0f;
+                initialMoisture = 0.0f;
                 color = Color.Green;
             }
             Transform transform = new Transform() { Scale = new Vector3(1, 1, 1) };
             transform.Position = new Vector3(i * 2, 0.5f, 5);
             _world.AddComponent(entity, transform);
-            _world.AddComponent(entity, new Velocity() { Linear = new Vector3(0,5,0)});
+            _world.AddComponent(entity, new Velocity() { Linear = new Vector3(0,2,0)});
             _world.AddComponent(entity, new RigidBody() { UseGravity = true, IsStatic = true, Mass = 1});
             _world.AddComponent(entity, new BoxCollider() { Size = new Vector3(1,1,1), Material = PhysicsMaterials.Rubber});
             _world.AddComponent(entity, new Renderable() { Color = color });
-            _world.AddComponent(entity, new Combustible() { IgnitionTemperature = 300 });
+            _world.AddComponent(entity, new Moisture() { Level = initialMoisture });
+            _world.AddComponent(entity, new Combustible() { IgnitionTemperature = 300.0f, IsBurning = i == 0});
             _world.AddComponent(entity, new Temperature() { Celsius = initialTemperature });
         }
+
+        _waterZone = _world.CreateEntity();
+        _world.AddComponent(_waterZone, new Transform() { Position = new Vector3(0, 0.5f, 0), Scale = new Vector3(5, 1, 5) });
+        _world.AddComponent(_waterZone, new BoxCollider() { Size = new Vector3(5, 1, 5), IsTrigger = true });
+        _world.AddComponent(_waterZone, new Renderable() { Color = new Color(0, 100, 255, 80) });
+        _world.AddComponent(_waterZone, new Water());
+        
         //
         
         _camera = new Camera3D()
@@ -135,6 +152,8 @@ public class Engine
         _physicsSystem.Update(_world, deltaTime);
         _movementSystem.Update(_world, deltaTime);
         _collisionSystem.Update(_world, deltaTime);
+        _moistureSystem.Update(_world, deltaTime);
+        _waterSystem.Update(_world, deltaTime);
         _combustionSystem.Update(_world, deltaTime);
         _temperatureSystem.Update(_world, deltaTime);
     }
