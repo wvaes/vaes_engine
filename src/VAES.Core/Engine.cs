@@ -5,12 +5,17 @@ using VAES.Core.Components;
 using VAES.Core.ECS;
 using VAES.Core.Systems;
 using VAES.Core.Persistence;
+using VAES.Core.Editor;
+using rlImGui_cs;
+using ImGuiNET;
 using Transform = VAES.Core.Components.Transform;
 
 namespace VAES.Core;
 
 public class Engine
 {
+    private readonly EngineEditor _engineEditor = new ();
+    
     private bool _isRunning;
     
     private Camera3D _camera;
@@ -27,10 +32,6 @@ public class Engine
     private static readonly string SaveFilePath = Path.Combine(SaveDirectory, "world.json");
     
     private Entity _player = null!;
-    private Entity _obstacle1 = null!;
-    private Entity _obstacle2 = null!;
-    private Entity _obstacle3 = null!;
-    private Entity _obstacle4 = null!;
     private Entity _waterZone = null!;
     private Entity _npc = null!;
     
@@ -73,14 +74,22 @@ public class Engine
             double deltaTime = currentTime - previousTime; //the time between each interval
             previousTime = currentTime;
             ProcessInput();
-            accumulator += deltaTime; //combine all not yet simulated time
-            accumulator = Math.Min(accumulator, MaxAccumulatedTime);
-            while (accumulator >= FixedDeltaTime && simulationSteps < MaxSimulationSteps) // if the total not yet simulated time is larger or equal
+            if (!_engineEditor.IsPaused)
             {
-                _simulationTicks++; // statistics
-                Update(FixedDeltaTime); //we update our simulation
-                accumulator -= FixedDeltaTime; //we subtract the simulated time off from the not yet simulated time
-                simulationSteps++;
+                accumulator += deltaTime; //combine all not yet simulated time
+                accumulator = Math.Min(accumulator, MaxAccumulatedTime);
+                
+                while (accumulator >= FixedDeltaTime && simulationSteps < MaxSimulationSteps) // if the total not yet simulated time is larger or equal
+                {
+                    _simulationTicks++; // statistics
+                    Update(FixedDeltaTime); //we update our simulation
+                    accumulator -= FixedDeltaTime; //we subtract the simulated time off from the not yet simulated time
+                    simulationSteps++;
+                }
+            }
+            else
+            {
+                accumulator = 0.0;
             }
             Render();
         }
@@ -97,7 +106,7 @@ public class Engine
         Console.WriteLine("[VAES] Initializing engine...");
         Raylib.InitWindow(1280, 720, "VAES Engine");
         Raylib.SetTargetFPS(60);
-        
+        rlImGui.Setup(true);
         //
         _player = _world.CreateEntity();
         _world.AddComponent(_player, new Player());
@@ -214,6 +223,7 @@ public class Engine
             
             _world = loadedWorld;
             _player = loadedPlayer;
+            _engineEditor.ClearSelection();
             
             Console.WriteLine("[VAES] World loaded successfully.");
         }
@@ -251,7 +261,7 @@ public class Engine
         }
     }
 
-    private void ProcessInput()
+    private void ProcessPlayerInput()
     {
         if (Raylib.IsKeyDown(KeyboardKey.Right))
         {
@@ -279,21 +289,6 @@ public class Engine
         {
             _direction.Z = 0;
         }
-
-        if (Raylib.IsKeyPressed(KeyboardKey.F1))
-        {
-            _freeCamera = !_freeCamera;
-        }
-
-        if (Raylib.IsKeyPressed(KeyboardKey.F5))
-        {
-            SaveWorld();
-        }
-
-        if (Raylib.IsKeyPressed(KeyboardKey.F9))
-        {
-            LoadWorld();
-        }
         
         if (_direction.Length() > 0)
         {
@@ -306,6 +301,42 @@ public class Engine
         
         Velocity velocity = _world.GetComponent<Velocity>(_player);
         velocity.Linear = _normalizedDirection * _speed;
+    }
+
+    private void ProcessInput()
+    {
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F1))
+        {
+            _freeCamera = !_freeCamera;
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F2))
+        {
+            Velocity velocity = _world.GetComponent<Velocity>(_player);
+            velocity.Linear = Vector3.Zero;
+            _engineEditor.Toggle();
+        }
+        
+        if (_engineEditor.IsEnabled && Raylib.IsKeyPressed(KeyboardKey.F3))
+        {
+            _engineEditor.TogglePause();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F5))
+        {
+            SaveWorld();
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F9))
+        {
+            LoadWorld();
+        }
+        
+        if (!_engineEditor.IsEnabled)
+        {
+            ProcessPlayerInput();
+        }
         
         if (Raylib.WindowShouldClose())
         {
@@ -330,6 +361,9 @@ public class Engine
         _renderingSystem.RenderTemperatures(_world, _camera);
         
         Raylib.DrawFPS(10,10);
+        
+        _engineEditor.Render(_world, SaveWorld, LoadWorld);
+        
         Raylib.EndDrawing();
     }
 
@@ -341,6 +375,7 @@ public class Engine
     private void Shutdown()
     {
         Transform transform = _world.GetComponent<Transform>(_player);
+        rlImGui.Shutdown();
         Raylib.CloseWindow();
         Console.WriteLine("[VAES] Shutting down engine...\n");
         Console.WriteLine($"[VAES] Elapsed time: {_elapsedTime:F4}");
