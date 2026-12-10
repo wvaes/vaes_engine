@@ -18,6 +18,7 @@ public class ComponentRegistry
         { nameof(Water), typeof(Water) },
         { nameof(Npc), typeof(Npc) },
         { nameof(Player), typeof(Player) }
+        
     };
 
     public static Type GetComponentType(string name)
@@ -28,5 +29,10 @@ public class ComponentRegistry
         }
 
         throw new InvalidDataException($"Unknown component type: {name}");
+    }
+
+    public static IEnumerable<Type> GetComponentTypes()
+    {
+        return _types.Values;
     }
 }

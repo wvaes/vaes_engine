@@ -101,4 +101,22 @@ public class World
         
         _components[type].Add(entity.Id, component);
     }
+
+    public void RemoveComponent(Entity entity, Type type)
+    {
+        if (_components.ContainsKey(type))
+        {
+            _components[type].Remove(entity.Id);
+        }
+    }
+
+    public void DestroyEntity(Entity entity)
+    {
+        foreach (var components in _components.Values)
+        {
+            components.Remove(entity.Id);
+        }
+
+        _entities.Remove(entity);
+    }
 }
