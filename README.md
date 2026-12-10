@@ -41,7 +41,7 @@ Its a long-term project to create my own rpg.
 - [x] Environmental simulation
 - [x] Autonomous NPCs
 - [x] World persistence
-- [ ] Engine editor
+- [x] Engine editor
 
 ```
 ## Development Status
