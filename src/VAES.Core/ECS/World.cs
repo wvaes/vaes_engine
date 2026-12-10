@@ -53,4 +53,52 @@ public class World
         Type componentType = typeof(T);
         return _components.ContainsKey(componentType) && _components[componentType].ContainsKey(entity.Id);
     }
+    
+    public IEnumerable<Entity> GetAllEntities()
+    {
+        return _entities.AsReadOnly();
+    }
+    
+    public Dictionary<Type, object> GetAllComponents(Entity entity)
+    {
+        Dictionary<Type, object> components = new();
+        foreach (var entry in _components)
+        {
+            if (entry.Value.ContainsKey(entity.Id))
+            {
+                components.Add(entry.Key, entry.Value[entity.Id]);
+            }
+        }
+
+        return components;
+    }
+    
+    public Entity CreateEntity(int id)
+    {
+        if (_entities.Any(entity => entity.Id == id))
+        {
+            throw new InvalidOperationException($"Entity {id} already exists");
+        }
+
+        Entity entity = new Entity(id);
+        _entities.Add(entity);
+        _nextEntityId = Math.Max(_nextEntityId, id + 1);
+
+        return entity;
+    }
+
+    public void AddComponent(Entity entity, Type type, object component)
+    {
+        if (!type.IsInstanceOfType(component))
+        {
+            throw new ArgumentException("Component type mismatch.");
+        }
+        
+        if (!_components.ContainsKey(type))
+        {
+            _components[type] = new Dictionary<int, object>();
+        }
+        
+        _components[type].Add(entity.Id, component);
+    }
 }
