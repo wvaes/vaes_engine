@@ -7,7 +7,7 @@ namespace VAES.Core.Systems;
 public class TemperatureSystem
 {
     private const float AmbientTemperature = 20.0f;
-    private const float HeatTransferRate = 0.5f;
+    private const float HeatTransferRate = 0.05f;
     private const float HeatTransferRadius = 5.0f;
     private const float EntityHeatTransferRate = 0.3f;
 

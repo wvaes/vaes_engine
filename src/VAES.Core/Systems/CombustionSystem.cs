@@ -6,6 +6,7 @@ namespace VAES.Core.Systems;
 public class CombustionSystem
 {
     private const float ExtinguishThreshold = 0.7f;
+    private const float MoistureIgnitionPenalty = 300.0f;
     public void Update(World world, double deltaTime)
     {
         foreach (Entity entity in world.GetEntitiesWith<Combustible>())
@@ -19,7 +20,7 @@ public class CombustionSystem
                 if (world.HasComponent<Moisture>(entity))
                 {
                     Moisture moisture = world.GetComponent<Moisture>(entity);
-                    effectiveIgnitionTemperature += moisture.Level * 300.0f;
+                    effectiveIgnitionTemperature += moisture.Level * MoistureIgnitionPenalty;
                     if (moisture.Level >= ExtinguishThreshold)
                     {
                         combustible.IsBurning = false;

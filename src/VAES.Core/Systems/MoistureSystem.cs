@@ -5,6 +5,8 @@ namespace VAES.Core.Systems;
 
 public class MoistureSystem
 {
+    private const float BaseDryingTemperature = 20.0f;
+    private const float TemperatureDryingScale = 100.0f;
     public void Update(World world, double deltaTime)
     {
         foreach (Entity entity in world.GetEntitiesWith<Moisture>())
@@ -15,7 +17,7 @@ public class MoistureSystem
             if (world.HasComponent<Temperature>(entity))
             {
                 Temperature temperature = world.GetComponent<Temperature>(entity);
-                temperatureFactor = 1.0f + (MathF.Max(0.0f, temperature.Celsius - 20.0f)) / 100.0f;
+                temperatureFactor = 1.0f + (MathF.Max(0.0f, temperature.Celsius - BaseDryingTemperature)) / TemperatureDryingScale;
             }
             
             float moistureLoss = moisture.DryingRate * temperatureFactor * (float)deltaTime;
