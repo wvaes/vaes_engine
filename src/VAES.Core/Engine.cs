@@ -358,13 +358,20 @@ public class Engine
         
         Raylib.EndMode3D();
         
-        _renderingSystem.RenderTemperatures(_world, _camera);
+        _renderingSystem.RenderText(_world, _camera);
         
         Raylib.DrawFPS(10,10);
         
         _engineEditor.Render(_world, SaveWorld, LoadWorld);
         
         Raylib.EndDrawing();
+    }
+
+    private void CreateGround()
+    {
+        Entity ground = _world.CreateEntity();
+        _world.AddComponent(ground, new Transform() { Position = new Vector3(0, -0.5f, 0),  Scale = new Vector3(100, 1, 100) } );
+        _world.AddComponent(ground, new BoxCollider() { Size = new Vector3(100, 1, 100), IsTrigger = false });
     }
 
     private void Stop()

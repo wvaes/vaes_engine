@@ -41,13 +41,24 @@ public class RenderingSystem
                             }
                         }
                     }
-                    Raylib.DrawCubeV(transform.Position, transform.Scale, color); 
+                    DrawRotatedCube(transform, color);
                 }
             }
         }
     }
 
-    public void RenderTemperatures(World world, Camera3D camera)
+    private void DrawRotatedCube(Transform transform, Color color)
+    {
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(transform.Position.X, transform.Position.Y, transform.Position.Z);
+        Rlgl.Rotatef(transform.Rotation.Y, 0,1,0);
+        Rlgl.Rotatef(transform.Rotation.X, 1, 0, 0);
+        Rlgl.Rotatef(transform.Rotation.Z, 0, 0 , 1);
+        Raylib.DrawCubeV(Vector3.Zero, transform.Scale, color);
+        Rlgl.PopMatrix();
+    }
+
+    public void RenderText(World world, Camera3D camera)
     {
         foreach (Entity entity in world.GetEntitiesWith<Temperature>())
         {
@@ -57,7 +68,11 @@ public class RenderingSystem
                 Transform transform = world.GetComponent<Transform>(entity);
                 Vector3 textPosition = new Vector3(transform.Position.X, transform.Position.Y + transform.Scale.Y / 2 + 2f, transform.Position.Z);
                 Vector2 screenPosition = Raylib.GetWorldToScreen(textPosition, camera);
-                string text = $"{temperature.Celsius:F1} °C";
+                string text = $"Id: {entity.Id}";
+                if (world.HasComponent<Temperature>(entity))
+                {
+                    text += $"\n{temperature.Celsius:F1} °C";
+                }
                 if (world.HasComponent<Moisture>(entity))
                 {
                     Moisture moisture = world.GetComponent<Moisture>(entity);
