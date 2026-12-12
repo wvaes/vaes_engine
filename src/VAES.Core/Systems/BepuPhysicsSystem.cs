@@ -92,17 +92,24 @@ public class BepuPhysicsSystem : IDisposable
                 continue;
             }
 
-            if (!world.HasComponent<Transform>(entity) || !world.HasComponent<Velocity>(entity))
+            if (!world.HasComponent<Transform>(entity)
+                || !world.HasComponent<Velocity>(entity)
+                || !world.HasComponent<BoxCollider>(entity))
             {
                 continue;
             }
 
             BodyReference bodyReference = _physicsSimulation.Simulation.Bodies[bodyHandle];
+
             Transform transform = world.GetComponent<Transform>(entity);
             Velocity velocity = world.GetComponent<Velocity>(entity);
+            BoxCollider collider = world.GetComponent<BoxCollider>(entity);
 
-            transform.Position = bodyReference.Pose.Position; 
+            Vector3 rotatedOffset = Vector3.Transform(collider.Offset, bodyReference.Pose.Orientation);
+
+            transform.Position = bodyReference.Pose.Position - rotatedOffset;
             transform.Rotation = ToEuler(bodyReference.Pose.Orientation);
+
             velocity.Linear = bodyReference.Velocity.Linear;
             velocity.Angular = bodyReference.Velocity.Angular;
         }
@@ -112,8 +119,8 @@ public class BepuPhysicsSystem : IDisposable
     {
         foreach (Entity entity in world.GetEntitiesWith<RigidBody>())
         {
-            if (!world.HasComponent<Transform>(entity) 
-                || !world.HasComponent<BoxCollider>(entity) 
+            if (!world.HasComponent<Transform>(entity)
+                || !world.HasComponent<BoxCollider>(entity)
                 || !world.HasComponent<Velocity>(entity))
             {
                 continue;
@@ -138,7 +145,14 @@ public class BepuPhysicsSystem : IDisposable
             BodyInertia bodyInertia = box.ComputeInertia(rigidBody.Mass);
 
             Quaternion orientation = ToQuaternion(transform.Rotation);
-            RigidPose pose = new RigidPose(transform.Position, orientation);
+
+            Vector3 rotatedOffset = Vector3.Transform(
+                collider.Offset,
+                orientation);
+
+            Vector3 colliderPosition = transform.Position + rotatedOffset;
+
+            RigidPose pose = new RigidPose(colliderPosition, orientation);
             
             BodyDescription description = BodyDescription.CreateDynamic(pose, bodyInertia, typedIndex, 0.01f);
            
@@ -147,6 +161,7 @@ public class BepuPhysicsSystem : IDisposable
 
             BodyHandle bodyHandle = _physicsSimulation.Simulation.Bodies.Add(description);
             _bodyHandles.Add(entity.Id, bodyHandle);
+            _physicsSimulation.SetUseGravity(bodyHandle, rigidBody.UseGravity);
         }
     }
 
@@ -181,7 +196,14 @@ public class BepuPhysicsSystem : IDisposable
                 collider.Size.Z);
             TypedIndex shapeIndex = _physicsSimulation.Simulation.Shapes.Add(box);
             Quaternion orientation = ToQuaternion(transform.Rotation);
-            RigidPose pose = new RigidPose(transform.Position, orientation);
+
+            Vector3 rotatedOffset = Vector3.Transform(
+                collider.Offset,
+                orientation);
+
+            Vector3 colliderPosition = transform.Position + rotatedOffset;
+
+            RigidPose pose = new RigidPose(colliderPosition, orientation);
             StaticDescription staticDescription = new StaticDescription(pose, shapeIndex);
             StaticHandle staticHandle = _physicsSimulation.Simulation.Statics.Add(staticDescription);
             _staticHandles.Add(entity.Id, staticHandle);

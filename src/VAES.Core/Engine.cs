@@ -14,6 +14,9 @@ namespace VAES.Core;
 
 public class Engine
 {
+    private readonly BepuPhysicsSystem _bepuPhysicsSystem = new();
+    private readonly bool _physicsTestMode = true;
+    
     private readonly EngineEditor _engineEditor = new ();
     
     private bool _isRunning;
@@ -107,6 +110,20 @@ public class Engine
         Raylib.InitWindow(1280, 720, "VAES Engine");
         Raylib.SetTargetFPS(60);
         rlImGui.Setup(true);
+        _camera = new Camera3D()
+        {
+            Position = new Vector3(10, 10, 10), //position of the camera
+            FovY = 45.0f, //field of view
+            Target = Vector3.Zero, // target of the camera
+            Up = Vector3.UnitY, // which direction is up
+            Projection = CameraProjection.Perspective
+        };
+        
+        if (_physicsTestMode)
+        {
+            CreatePhysicsTestScene();
+            return;
+        }
         //
         _player = _world.CreateEntity();
         _world.AddComponent(_player, new Player());
@@ -190,20 +207,15 @@ public class Engine
             Color = Color.Gray
         });
         //
-        
-        _camera = new Camera3D()
-        {
-            Position = new Vector3(10, 10, 10), //position of the camera
-            FovY = 45.0f, //field of view
-            Target = Vector3.Zero, // target of the camera
-            Up = Vector3.UnitY, // which direction is up
-            Projection = CameraProjection.Perspective
-        };
     }
 
     private void Update(double deltaTime)
     {
-        //_patrolSystem.Update(_world);
+        if (_physicsTestMode)
+        {
+            _bepuPhysicsSystem.Update(_world, deltaTime);
+            return;
+        }
         _npcSystem.Update(_world, deltaTime);
         _physicsSystem.Update(_world, deltaTime);
         _movementSystem.Update(_world, deltaTime);
@@ -305,6 +317,15 @@ public class Engine
 
     private void ProcessInput()
     {
+        if (_physicsTestMode)
+        {
+            if (Raylib.WindowShouldClose())
+            {
+                Stop();
+            }
+
+            return;
+        }
 
         if (Raylib.IsKeyPressed(KeyboardKey.F1))
         {
@@ -348,8 +369,11 @@ public class Engine
     {
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Color.Black);
-        
-        UpdateCamera();
+
+        if (!_physicsTestMode)
+        {
+            UpdateCamera();
+        }
         
         Raylib.BeginMode3D(_camera);
         
@@ -361,8 +385,11 @@ public class Engine
         _renderingSystem.RenderText(_world, _camera);
         
         Raylib.DrawFPS(10,10);
-        
-        _engineEditor.Render(_world, SaveWorld, LoadWorld);
+
+        if (!_physicsTestMode)
+        {
+            _engineEditor.Render(_world, SaveWorld, LoadWorld);
+        }
         
         Raylib.EndDrawing();
     }
@@ -374,6 +401,21 @@ public class Engine
         _world.AddComponent(ground, new BoxCollider() { Size = new Vector3(100, 1, 100), IsTrigger = false });
     }
 
+    private void CreatePhysicsTestScene()
+    {
+        CreateGround();
+        for (int i = 0; i < 5; i++)
+        {
+            Entity entity = _world.CreateEntity();
+            _world.AddComponent(entity, new Transform() { Position = new Vector3(0, 3 + i * 2, 0), Scale = Vector3.One });
+            _world.AddComponent(entity, new Velocity());
+            _world.AddComponent(entity, new RigidBody() { UseGravity = true, Mass = 1.0f });
+            _world.AddComponent(entity, new BoxCollider() { Size = Vector3.One });
+            _world.AddComponent(entity, new Renderable() { Color = Color.Blue });
+        }
+        _bepuPhysicsSystem.RegisterEntities(_world);
+    }
+
     private void Stop()
     {
         _isRunning = false;
@@ -381,9 +423,10 @@ public class Engine
 
     private void Shutdown()
     {
-        Transform transform = _world.GetComponent<Transform>(_player);
         rlImGui.Shutdown();
+        _bepuPhysicsSystem.Dispose();
         Raylib.CloseWindow();
+        
         Console.WriteLine("[VAES] Shutting down engine...\n");
         Console.WriteLine($"[VAES] Elapsed time: {_elapsedTime:F4}");
         Console.WriteLine($"[VAES] Simulated time: {_simulatedTime:F4}");
@@ -391,6 +434,11 @@ public class Engine
         Console.WriteLine($"[VAES] Simulation ticks: {_simulationTicks:N0}");
         Console.WriteLine($"[VAES] Iterations per second (IPS): {_iterations / _elapsedTime}");
         Console.WriteLine($"[VAES] Ticks per second (TPS): {_simulationTicks / _elapsedTime}");
-        Console.WriteLine($"[VAES] Final position: X: {transform.Position.X:F2} Y: {transform.Position.Y:F2} Z: {transform.Position.Z:F2}");
+        
+        if (!_physicsTestMode)
+        {
+            Transform transform = _world.GetComponent<Transform>(_player);
+            Console.WriteLine($"[VAES] Final position: X: {transform.Position.X:F2} Y: {transform.Position.Y:F2} Z: {transform.Position.Z:F2}");
+        }
     }
 }

@@ -92,7 +92,6 @@ public class BepuPhysicsSystemTests
     [Fact]
     public void SetHorizontalVelocityPreservesVerticalVelocity()
     {
-        // Arrange
         World world = new();
         using var physicsSystem = new BepuPhysicsSystem();
 
@@ -110,23 +109,19 @@ public class BepuPhysicsSystemTests
         physicsSystem.RegisterEntities(world);
 
         const double deltaTime = 1.0 / 60.0;
-
-        // Act: simulate half a second of free fall
+        
         for (int i = 0; i < 30; i++)
         {
             physicsSystem.Update(world, deltaTime);
         }
-
-        // Apply horizontal movement
+        
         physicsSystem.SetHorizontalVelocity(entity, new Vector3(5, 0, 0));
-
-        // Simulate another half second
+        
         for (int i = 0; i < 30; i++)
         {
             physicsSystem.Update(world, deltaTime);
         }
-
-        // Assert
+        
         Transform transform = world.GetComponent<Transform>(entity);
         Velocity velocity = world.GetComponent<Velocity>(entity);
 
@@ -140,7 +135,6 @@ public class BepuPhysicsSystemTests
     [Fact]
     public void UpdateSynchronizesRotationAndAngularVelocity()
     {
-        // Arrange
         World world = new();
         using var physicsSystem = new BepuPhysicsSystem();
 
@@ -162,14 +156,12 @@ public class BepuPhysicsSystemTests
         physicsSystem.RegisterEntities(world);
 
         const double deltaTime = 1.0 / 60.0;
-
-        // Act
+        
         for (int i = 0; i < 60; i++)
         {
             physicsSystem.Update(world, deltaTime);
         }
-
-        // Assert
+        
         Transform transform = world.GetComponent<Transform>(entity);
         Velocity velocity = world.GetComponent<Velocity>(entity);
 
@@ -178,5 +170,130 @@ public class BepuPhysicsSystemTests
         Assert.InRange(transform.Rotation.Z, -0.5f, 0.5f);
 
         Assert.InRange(velocity.Angular.Y, 1.56f, 1.58f);
+    }
+    
+    [Fact]
+    public void UpdateRespectsPerEntityGravity()
+    {
+        World world = new();
+        using var physicsSystem = new BepuPhysicsSystem();
+
+        Entity gravityEntity = world.CreateEntity();
+
+        world.AddComponent(gravityEntity, new Transform()
+        {
+            Position = new Vector3(0, 10, 0)
+        });
+
+        world.AddComponent(gravityEntity, new Velocity());
+        world.AddComponent(gravityEntity, new BoxCollider());
+        world.AddComponent(gravityEntity, new RigidBody()
+        {
+            UseGravity = true
+        });
+
+        Entity noGravityEntity = world.CreateEntity();
+
+        world.AddComponent(noGravityEntity, new Transform()
+        {
+            Position = new Vector3(5, 10, 0)
+        });
+
+        world.AddComponent(noGravityEntity, new Velocity());
+        world.AddComponent(noGravityEntity, new BoxCollider());
+        world.AddComponent(noGravityEntity, new RigidBody()
+        {
+            UseGravity = false
+        });
+
+        physicsSystem.RegisterEntities(world);
+
+        const double deltaTime = 1.0 / 60.0;
+        
+        for (int i = 0; i < 60; i++)
+        {
+            physicsSystem.Update(world, deltaTime);
+        }
+        
+        Transform gravityTransform = world.GetComponent<Transform>(gravityEntity);
+        Velocity gravityVelocity = world.GetComponent<Velocity>(gravityEntity);
+
+        Transform noGravityTransform = world.GetComponent<Transform>(noGravityEntity);
+        Velocity noGravityVelocity = world.GetComponent<Velocity>(noGravityEntity);
+
+        Assert.InRange(gravityTransform.Position.Y, 4.9f, 5.2f);
+        Assert.InRange(gravityVelocity.Linear.Y, -9.82f, -9.80f);
+
+        Assert.InRange(noGravityTransform.Position.Y, 9.99f, 10.01f);
+        Assert.InRange(noGravityVelocity.Linear.Y, -0.01f, 0.01f);
+    }
+    
+    [Theory]
+    [InlineData(0f, 1f, 0f, 0f, -0.5f)]
+    [InlineData(0f, 0f, 0f, 2f, 2.5f)]
+    [InlineData(1f, 0f, 90f, 0f, -0.5f)]
+    public void UpdateRespectsColliderOffsets(
+        float offsetX,
+        float offsetY,
+        float rotationZ,
+        float groundOffsetY,
+        float expectedY)
+    {
+        World world = new();
+        using var physicsSystem = new BepuPhysicsSystem();
+
+        Entity entity = world.CreateEntity();
+
+        world.AddComponent(entity, new Transform()
+        {
+            Position = new Vector3(0, 5, 0),
+            Rotation = new Vector3(0, 0, rotationZ)
+        });
+
+        world.AddComponent(entity, new Velocity());
+
+        world.AddComponent(entity, new RigidBody()
+        {
+            UseGravity = true
+        });
+
+        world.AddComponent(entity, new BoxCollider()
+        {
+            Size = new Vector3(1, 1, 1),
+            Offset = new Vector3(offsetX, offsetY, 0)
+        });
+
+        Entity ground = world.CreateEntity();
+
+        world.AddComponent(ground, new Transform()
+        {
+            Position = new Vector3(0, -0.5f, 0),
+            Scale = new Vector3(100, 1, 100)
+        });
+
+        world.AddComponent(ground, new BoxCollider()
+        {
+            Size = new Vector3(100, 1, 100),
+            Offset = new Vector3(0, groundOffsetY, 0)
+        });
+
+        physicsSystem.RegisterEntities(world);
+
+        const double deltaTime = 1.0 / 60.0;
+        
+        for (int i = 0; i < 300; i++)
+        {
+            physicsSystem.Update(world, deltaTime);
+        }
+        
+        Transform transform = world.GetComponent<Transform>(entity);
+        Velocity velocity = world.GetComponent<Velocity>(entity);
+
+        Assert.InRange(
+            transform.Position.Y,
+            expectedY - 0.05f,
+            expectedY + 0.05f);
+
+        Assert.InRange(velocity.Linear.Y, -0.05f, 0.05f);
     }
 }
