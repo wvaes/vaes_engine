@@ -296,4 +296,60 @@ public class BepuPhysicsSystemTests
 
         Assert.InRange(velocity.Linear.Y, -0.05f, 0.05f);
     }
+    
+    
+    [Theory]
+    [InlineData(false, 90.0f, MathF.PI / 2)]
+    [InlineData(true, 0.0f, 0.0f)]
+    public void UpdateRespectsRotationLock(
+        bool lockRotation,
+        float expectedRotation,
+        float expectedAngularVelocity)
+    {
+        World world = new();
+        using var physicsSystem = new BepuPhysicsSystem();
+
+        Entity entity = world.CreateEntity();
+
+        world.AddComponent(entity, new Transform()
+        {
+            Position = new Vector3(0, 10, 0)
+        });
+
+        world.AddComponent(entity, new Velocity()
+        {
+            Angular = new Vector3(0, MathF.PI / 2, 0)
+        });
+
+        world.AddComponent(entity, new RigidBody()
+        {
+            Mass = 1.0f,
+            UseGravity = false,
+            LockRotation = lockRotation
+        });
+
+        world.AddComponent(entity, new BoxCollider());
+
+        physicsSystem.RegisterEntities(world);
+
+        const double deltaTime = 1.0 / 60.0;
+        
+        for (int i = 0; i < 60; i++)
+        {
+            physicsSystem.Update(world, deltaTime);
+        }
+        
+        Transform transform = world.GetComponent<Transform>(entity);
+        Velocity velocity = world.GetComponent<Velocity>(entity);
+
+        Assert.InRange(
+            transform.Rotation.Y,
+            expectedRotation - 0.5f,
+            expectedRotation + 0.5f);
+
+        Assert.InRange(
+            velocity.Angular.Y,
+            expectedAngularVelocity - 0.01f,
+            expectedAngularVelocity + 0.01f);
+    }
 }

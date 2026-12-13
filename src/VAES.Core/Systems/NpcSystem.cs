@@ -19,7 +19,7 @@ public class NpcSystem
             {
                 continue;
             }
-            
+
             Transform transform = world.GetComponent<Transform>(entity);
             Velocity velocity = world.GetComponent<Velocity>(entity);
             Npc npc = world.GetComponent<Npc>(entity);
@@ -46,7 +46,7 @@ public class NpcSystem
                 npc.State = NpcState.Fleeing;
                 npc.StateTimer = 0.0f;
             }
-            
+
             switch (npc.State)
             {
                 case NpcState.Idle:
@@ -59,30 +59,43 @@ public class NpcSystem
                             wanderDirection = GetAvailableDirection(world, entity, wanderDirection);
                         }
 
-                        velocity.Linear = wanderDirection * npc.MovementSpeed;
+                        SetDesiredVelocity(world, entity, wanderDirection * npc.MovementSpeed);
                         npc.StateTimer = 0.0f;
                     }
+
                     break;
-                    
+
                 case NpcState.Wandering:
                     if (npc.StateTimer >= WanderDuration)
                     {
                         npc.State = NpcState.Idle;
-                        velocity.Linear = Vector3.Zero;
+                        SetDesiredVelocity(world, entity, Vector3.Zero);
                         npc.StateTimer = 0.0f;
                     }
                     else
                     {
                         if (npc.ObstacleAvoidanceEnabled && world.HasComponent<BoxCollider>(entity))
                         {
-                            if (velocity.Linear != Vector3.Zero)
+                            Vector3 movementDirection =
+                                world.HasComponent<CharacterController>(entity)
+                                    ? world.GetComponent<CharacterController>(entity).MoveDirection
+                                    : velocity.Linear;
+
+                            movementDirection.Y = 0.0f;
+
+                            if (movementDirection != Vector3.Zero)
                             {
-                                Vector3 wanderDirection = Vector3.Normalize(velocity.Linear);
-                                wanderDirection = GetAvailableDirection(world, entity, wanderDirection);
-                                velocity.Linear = wanderDirection * npc.MovementSpeed;
+                                Vector3 wanderDirection = Vector3.Normalize(movementDirection);
+
+                                wanderDirection = GetAvailableDirection(
+                                    world, entity, wanderDirection);
+
+                                SetDesiredVelocity(
+                                    world, entity, wanderDirection * npc.MovementSpeed);
                             }
                         }
                     }
+
                     break;
                 case NpcState.Fleeing:
                     if (danger != null)
@@ -93,22 +106,24 @@ public class NpcSystem
                         {
                             fleeDirection = GetAvailableDirection(world, entity, fleeDirection);
                         }
-                        velocity.Linear = fleeDirection * npc.MovementSpeed * FleeSpeedMultiplier;
+
+                        SetDesiredVelocity(world, entity, fleeDirection * npc.MovementSpeed * FleeSpeedMultiplier);
                     }
 
                     if (danger == null)
                     {
                         npc.State = NpcState.Idle;
                         npc.StateTimer = 0.0f;
-                        velocity.Linear = Vector3.Zero;
+                        SetDesiredVelocity(world, entity, Vector3.Zero);
                     }
+
                     break;
                 case NpcState.SeekingWater:
                     if (!isBurning)
                     {
                         npc.State = NpcState.Idle;
                         npc.StateTimer = 0.0f;
-                        velocity.Linear = Vector3.Zero;
+                        SetDesiredVelocity(world, entity, Vector3.Zero);
                         break;
                     }
 
@@ -123,18 +138,19 @@ public class NpcSystem
                         {
                             direction = Vector3.Normalize(direction);
                         }
-                        
+
                         if (npc.ObstacleAvoidanceEnabled && world.HasComponent<BoxCollider>(entity))
                         {
                             direction = GetAvailableDirection(world, entity, direction);
                         }
 
-                        velocity.Linear = direction * npc.MovementSpeed * SeekWaterSpeedMultiplier;
+                        SetDesiredVelocity(world, entity, direction * npc.MovementSpeed * SeekWaterSpeedMultiplier);
                     }
                     else
                     {
-                        velocity.Linear = Vector3.Zero;
+                        SetDesiredVelocity(world, entity, Vector3.Zero);
                     }
+
                     break;
             }
         }
@@ -190,6 +206,7 @@ public class NpcSystem
                 }
             }
         }
+
         return null;
     }
 
@@ -201,6 +218,7 @@ public class NpcSystem
         {
             return GetRandomDirection();
         }
+
         return Vector3.Normalize(direction);
     }
 
@@ -257,13 +275,14 @@ public class NpcSystem
             Vector3 distance = Vector3.Abs(predictedCenter - obstacleCenter);
             Vector3 halfSize = (npcCollider.Size + collider.Size) / 2.0f;
 
-            if (distance.X < halfSize.X 
-                && distance.Y < halfSize.Y 
+            if (distance.X < halfSize.X
+                && distance.Y < halfSize.Y
                 && distance.Z < halfSize.Z)
             {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -288,5 +307,22 @@ public class NpcSystem
         }
 
         return Vector3.Zero;
+    }
+
+    private void SetDesiredVelocity(World world, Entity entity, Vector3 desiredVelocity)
+    {
+        if (world.HasComponent<CharacterController>(entity))
+        {
+            CharacterController controller = world.GetComponent<CharacterController>(entity);
+            desiredVelocity.Y = 0.0f;
+            controller.MoveSpeed = desiredVelocity.Length();
+            controller.MoveDirection =
+                desiredVelocity == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(desiredVelocity);
+        }
+        else
+        {
+            Velocity velocity = world.GetComponent<Velocity>(entity);
+            velocity.Linear = desiredVelocity;
+        }
     }
 }

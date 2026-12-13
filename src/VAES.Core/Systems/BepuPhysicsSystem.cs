@@ -144,6 +144,11 @@ public class BepuPhysicsSystem : IDisposable
             TypedIndex typedIndex = _physicsSimulation.Simulation.Shapes.Add(box);
             BodyInertia bodyInertia = box.ComputeInertia(rigidBody.Mass);
 
+            if (rigidBody.LockRotation)
+            {
+                bodyInertia.InverseInertiaTensor = default;
+            }
+
             Quaternion orientation = ToQuaternion(transform.Rotation);
 
             Vector3 rotatedOffset = Vector3.Transform(
@@ -157,12 +162,63 @@ public class BepuPhysicsSystem : IDisposable
             BodyDescription description = BodyDescription.CreateDynamic(pose, bodyInertia, typedIndex, 0.01f);
            
             description.Velocity.Linear = velocity.Linear;
-            description.Velocity.Angular = velocity.Angular;
+            description.Velocity.Angular = rigidBody.LockRotation ? Vector3.Zero : velocity.Angular;
 
             BodyHandle bodyHandle = _physicsSimulation.Simulation.Bodies.Add(description);
             _bodyHandles.Add(entity.Id, bodyHandle);
             _physicsSimulation.SetUseGravity(bodyHandle, rigidBody.UseGravity);
         }
+    }
+    public bool IsGrounded(World world, Entity entity)
+    {
+        if (!_bodyHandles.TryGetValue(entity.Id, out BodyHandle bodyHandle)
+            || !world.HasComponent<BoxCollider>(entity))
+        {
+            return false;
+        }
+
+        BodyReference body = _physicsSimulation.Simulation.Bodies[bodyHandle];
+
+        BoxCollider collider = world.GetComponent<BoxCollider>(entity);
+
+        Vector3 origin = body.Pose.Position;
+        Vector3 direction = -Vector3.UnitY;
+
+        float rayLength = collider.Size.Y / 2.0f + 0.1f;
+
+        GroundRayHitHandler hitHandler = new(bodyHandle);
+
+        _physicsSimulation.Simulation.RayCast(
+            origin,
+            direction,
+            rayLength,
+            ref hitHandler);
+
+        return hitHandler.HasHit;
+    }
+    
+    public bool TryJump(World world, Entity entity, float jumpSpeed)
+    {
+        if (!_bodyHandles.TryGetValue(entity.Id, out BodyHandle bodyHandle))
+        {
+            return false;
+        }
+
+        BodyReference body = _physicsSimulation.Simulation.Bodies[bodyHandle];
+
+        if (body.Velocity.Linear.Y > 0.1f || !IsGrounded(world, entity))
+        {
+            return false;
+        }
+
+        body.Awake = true;
+
+        body.Velocity.Linear = new Vector3(
+            body.Velocity.Linear.X,
+            jumpSpeed,
+            body.Velocity.Linear.Z);
+
+        return true;
     }
 
     public void RegisterStaticColliders(World world)
