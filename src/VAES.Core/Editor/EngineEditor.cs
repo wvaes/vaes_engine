@@ -150,7 +150,7 @@ public class EngineEditor
     private void RenderHierarchy(World world)
     {
         ImGui.Begin("Hierarchy");
-        if (ImGui.Button("Create Entity"))
+        if (IsPaused && ImGui.Button("Create Entity"))
         {
             Entity newEntity = world.CreateEntity();
             _selectedEntity = newEntity;
@@ -181,7 +181,7 @@ public class EngineEditor
 
         ImGui.Text($"Entity {_selectedEntity.Id}");
         ImGui.Separator();
-        if (!world.HasComponent<Player>(_selectedEntity))
+        if (IsPaused && !world.HasComponent<Player>(_selectedEntity))
         {
             if (ImGui.Button("Delete Entity"))
             {
@@ -196,12 +196,13 @@ public class EngineEditor
             if (ImGui.CollapsingHeader(component.Key.Name))
             {
                 ImGui.PushID(component.Key.Name);
+                ImGui.BeginDisabled(!IsPaused);
                 foreach (var property in component.Key.GetProperties())
                 {
                     RenderProperty(property, component.Value);
                 }
-
-                if (CanRemoveComponent(world, _selectedEntity, component.Key))
+                ImGui.EndDisabled();
+                if (IsPaused && CanRemoveComponent(world, _selectedEntity, component.Key))
                 {
                     if (ImGui.Button("Remove Component"))
                     {
@@ -224,7 +225,10 @@ public class EngineEditor
             }
         }
         ImGui.Separator();
-        RenderAddComponent(world);
+        if (IsPaused)
+        {
+            RenderAddComponent(world);
+        }
         ImGui.End();
     }
     

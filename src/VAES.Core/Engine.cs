@@ -33,7 +33,7 @@ public class Engine
     private bool _physicsRebuildRequired;
 
     private static readonly string SaveDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VAES", "Saves");
-    private static readonly string SaveFilePath = Path.Combine(SaveDirectory, "world-.json");
+    private static readonly string SaveFilePath = Path.Combine(SaveDirectory, "world.json");
 
     private const double FixedDeltaTime = 1.0 / 60.0;
     private const int MaxSimulationSteps = 5;
@@ -123,7 +123,7 @@ public class Engine
         CreatePlayer();
         CreateEnvironment();
         CreateNpc();
-        ValidateWorld(_world);
+        WorldValidator.ValidateWorld(_world);
         _bepuPhysicsSystem.RegisterEntities(_world);
     }
 
@@ -352,7 +352,7 @@ public class Engine
 
     private void ReplacePhysicsWorld(World world)
     {
-        Entity player = ValidateWorld(world);
+        Entity player = WorldValidator.ValidateWorld(world);
         BepuPhysicsSystem replacement = new();
         try
         {
@@ -376,7 +376,7 @@ public class Engine
     {
         try
         {
-            ValidateWorld(_world);
+            WorldValidator.ValidateWorld(_world);
             _worldSerializer.Save(_world, SaveFilePath);
             Console.WriteLine($"[VAES] World saved: {SaveFilePath}");
         }
@@ -428,87 +428,5 @@ public class Engine
             Vector3 position = _world.GetComponent<Transform>(_player).Position;
             Console.WriteLine($"[VAES] Final position: X: {position.X:F2} Y: {position.Y:F2} Z: {position.Z:F2}");
         }
-    }
-    
-    private static Entity ValidateWorld(World world)
-    {
-        Entity player = world.GetEntitiesWith<Player>().Single();
-        if (!world.HasComponent<CharacterController>(player))
-        {
-            throw new InvalidDataException("The player requires a CharacterController.");
-        }
-        
-        foreach (Entity entity in world.GetAllEntities())
-        {
-            bool hasCollider = world.HasComponent<BoxCollider>(entity);
-            bool hasBody = world.HasComponent<RigidBody>(entity);
-            bool hasTransform = world.HasComponent<Transform>(entity);
-            bool hasVelocity = world.HasComponent<Velocity>(entity);
-            if (hasTransform)
-            {
-                Transform transform = world.GetComponent<Transform>(entity);
-                if (!IsFinite(transform.Position) || !IsFinite(transform.Rotation) || !IsFinite(transform.Scale))
-                {
-                    throw new InvalidDataException($"Entity {entity.Id}: invalid transform.");
-                }
-            }
-            if (hasCollider)
-            {
-                BoxCollider collider = world.GetComponent<BoxCollider>(entity);
-                if (!hasTransform || !IsFinite(collider.Size) || !IsFinite(collider.Offset)
-                    || collider.Size.X <= 0 || collider.Size.Y <= 0 || collider.Size.Z <= 0)
-                {
-                    throw new InvalidDataException($"Entity {entity.Id}: invalid collider or missing transform.");
-                }
-            }
-            if (hasBody)
-            {
-                RigidBody body = world.GetComponent<RigidBody>(entity);
-                if (!hasCollider || !hasTransform ||
-                    (!body.IsStatic && (!hasVelocity || !float.IsFinite(body.Mass) || body.Mass <= 0)))
-                {
-                    throw new InvalidDataException($"Entity {entity.Id}: invalid rigid body or missing components.");
-                }
-            }
-            if (hasVelocity)
-            {
-                Velocity velocity = world.GetComponent<Velocity>(entity);
-                if (!IsFinite(velocity.Linear) || !IsFinite(velocity.Angular))
-                {
-                    throw new InvalidDataException($"Entity {entity.Id}: invalid velocity.");
-                }
-            }
-            if (world.HasComponent<CharacterController>(entity))
-            {
-                if (!hasBody || !hasCollider || !hasTransform || !hasVelocity
-                    || world.GetComponent<RigidBody>(entity).IsStatic ||
-                    world.GetComponent<BoxCollider>(entity).IsTrigger)
-                {
-                    throw new InvalidDataException($"Entity {entity.Id}: a character requires a dynamic, solid body.");
-                }
-                
-                CharacterController controller = world.GetComponent<CharacterController>(entity);
-                if (!float.IsFinite(controller.MoveSpeed) || controller.MoveSpeed < 0
-                                                          || !float.IsFinite(controller.JumpSpeed) ||
-                                                          controller.JumpSpeed < 0 ||
-                                                          !IsFinite(controller.MoveDirection))
-                {
-                    throw new InvalidDataException($"Entity {entity.Id}: invalid character movement settings.");
-                }
-            }
-
-            if (world.HasComponent<Water>(entity) && (!hasTransform || !hasCollider))
-            {
-                throw new InvalidDataException($"Entity {entity.Id}: water requires a transform and collider.");
-            }
-        }
-        return player;
-    }
-
-    private static bool IsFinite(Vector3 value)
-    {
-        return float.IsFinite(value.X) 
-               && float.IsFinite(value.Y) 
-               && float.IsFinite(value.Z);
     }
 }

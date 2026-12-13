@@ -15,13 +15,12 @@ public class NpcSystem
     {
         foreach (Entity entity in world.GetEntitiesWith<Npc>())
         {
-            if (!world.HasComponent<Transform>(entity) || !world.HasComponent<Velocity>(entity))
+            if (!world.HasComponent<Transform>(entity) || !world.HasComponent<CharacterController>(entity))
             {
                 continue;
             }
 
             Transform transform = world.GetComponent<Transform>(entity);
-            Velocity velocity = world.GetComponent<Velocity>(entity);
             Npc npc = world.GetComponent<Npc>(entity);
             npc.StateTimer += (float)deltaTime;
             Entity? danger = FindDanger(world, entity);
@@ -76,11 +75,7 @@ public class NpcSystem
                     {
                         if (npc.ObstacleAvoidanceEnabled && world.HasComponent<BoxCollider>(entity))
                         {
-                            Vector3 movementDirection =
-                                world.HasComponent<CharacterController>(entity)
-                                    ? world.GetComponent<CharacterController>(entity).MoveDirection
-                                    : velocity.Linear;
-
+                            Vector3 movementDirection = world.GetComponent<CharacterController>(entity).MoveDirection;
                             movementDirection.Y = 0.0f;
 
                             if (movementDirection != Vector3.Zero)
@@ -311,18 +306,10 @@ public class NpcSystem
 
     private void SetDesiredVelocity(World world, Entity entity, Vector3 desiredVelocity)
     {
-        if (world.HasComponent<CharacterController>(entity))
-        {
-            CharacterController controller = world.GetComponent<CharacterController>(entity);
-            desiredVelocity.Y = 0.0f;
-            controller.MoveSpeed = desiredVelocity.Length();
-            controller.MoveDirection =
-                desiredVelocity == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(desiredVelocity);
-        }
-        else
-        {
-            Velocity velocity = world.GetComponent<Velocity>(entity);
-            velocity.Linear = desiredVelocity;
-        }
+        CharacterController controller = world.GetComponent<CharacterController>(entity);
+        desiredVelocity.Y = 0.0f;
+        controller.MoveSpeed = desiredVelocity.Length();
+
+        controller.MoveDirection = desiredVelocity == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(desiredVelocity);
     }
 }

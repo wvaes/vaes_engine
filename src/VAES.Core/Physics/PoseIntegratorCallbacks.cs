@@ -9,7 +9,6 @@ public struct PoseIntegratorCallbacks : IPoseIntegratorCallbacks
     private readonly HashSet<BodyHandle> _gravityDisabledBodies;
     private Simulation _simulation = null!;
     private readonly Vector3 _gravity;
-    private Vector3Wide _gravityWideDt;
 
     public PoseIntegratorCallbacks(Vector3 gravity, HashSet<BodyHandle> gravityDisabledBodies)
     {
@@ -24,7 +23,7 @@ public struct PoseIntegratorCallbacks : IPoseIntegratorCallbacks
 
     public void PrepareForIntegration(float dt)
     {
-        _gravityWideDt = Vector3Wide.Broadcast(_gravity * dt);
+        
     }
 
     public void IntegrateVelocity(Vector<int> bodyIndices, Vector3Wide position, QuaternionWide orientation,
