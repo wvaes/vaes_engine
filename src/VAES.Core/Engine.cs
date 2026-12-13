@@ -23,6 +23,7 @@ public class Engine
     private readonly CombustionSystem _combustionSystem = new();
     private readonly TemperatureSystem _temperatureSystem = new();
     private readonly WorldSerializer _worldSerializer = new();
+    private readonly TriggerSystem _triggerSystem = new();
 
     private World _world = new();
     private Entity _player = null!;
@@ -199,6 +200,7 @@ public class Engine
         _npcSystem.Update(_world, deltaTime);
         _characterControllerSystem.UpdateMovement(_world, _bepuPhysicsSystem);
         _bepuPhysicsSystem.Update(_world, deltaTime);
+        _triggerSystem.Update(_world, _bepuPhysicsSystem);
         _characterControllerSystem.UpdateGroundedState(_world, _bepuPhysicsSystem);
         _moistureSystem.Update(_world, deltaTime);
         _waterSystem.Update(_world, _bepuPhysicsSystem, deltaTime);

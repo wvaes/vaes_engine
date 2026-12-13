@@ -1,5 +1,4 @@
-﻿using System.Net.Http.Headers;
-using System.Numerics;
+﻿using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.Collidables;
 using BepuUtilities.Memory;
@@ -9,6 +8,8 @@ namespace VAES.Core.Physics;
 
 public class PhysicsSimulation : IDisposable
 {
+    private readonly HashSet<StaticHandle> _triggers = new();
+    public IReadOnlySet<StaticHandle> Triggers => _triggers;
     private readonly Dictionary<CollidableReference, PhysicsMaterial> _materials = new();    
     private readonly HashSet<BodyHandle> _gravityDisabledBodies = new();
     private readonly BufferPool _bufferPool;
@@ -17,12 +18,17 @@ public class PhysicsSimulation : IDisposable
     public PhysicsSimulation()
     {
         _bufferPool = new BufferPool();
-        Simulation = Simulation.Create(_bufferPool, new NarrowPhaseCallbacks(_materials), new PoseIntegratorCallbacks(new Vector3(0, -9.81f, 0), _gravityDisabledBodies), new SolveDescription(8, 1));
+        Simulation = Simulation.Create(_bufferPool, new NarrowPhaseCallbacks(_materials, _triggers), new PoseIntegratorCallbacks(new Vector3(0, -9.81f, 0), _gravityDisabledBodies), new SolveDescription(8, 1));
     }
 
     public void Update(double deltaTime)
     {
         Simulation.Timestep((float)deltaTime);
+    }
+    
+    public void RegisterTrigger(StaticHandle handle)
+    {
+        _triggers.Add(handle);
     }
     
     public void SetUseGravity(BodyHandle bodyHandle, bool useGravity)

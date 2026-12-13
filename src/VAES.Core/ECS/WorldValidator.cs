@@ -3,7 +3,7 @@ using VAES.Core.Components;
 
 namespace VAES.Core.ECS;
 
-public class WorldValidator
+public static class WorldValidator
 {
     public static Entity ValidateWorld(World world)
     {

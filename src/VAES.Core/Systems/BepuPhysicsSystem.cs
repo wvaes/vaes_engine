@@ -171,6 +171,7 @@ public class BepuPhysicsSystem : IDisposable
     }
     public bool IsGrounded(World world, Entity entity)
     {
+        
         if (!_bodyHandles.TryGetValue(entity.Id, out BodyHandle bodyHandle)
             || !world.HasComponent<BoxCollider>(entity))
         {
@@ -186,7 +187,7 @@ public class BepuPhysicsSystem : IDisposable
 
         float rayLength = collider.Size.Y / 2.0f + 0.1f;
 
-        GroundRayHitHandler hitHandler = new(bodyHandle);
+        GroundRayHitHandler hitHandler = new(bodyHandle, _physicsSimulation.Triggers);
 
         _physicsSimulation.Simulation.RayCast(
             origin,
