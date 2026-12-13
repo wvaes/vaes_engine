@@ -166,6 +166,7 @@ public class BepuPhysicsSystem : IDisposable
             BodyHandle bodyHandle = _physicsSimulation.Simulation.Bodies.Add(description);
             _bodyHandles.Add(entity.Id, bodyHandle);
             _physicsSimulation.SetUseGravity(bodyHandle, rigidBody.UseGravity);
+            _physicsSimulation.SetMaterial(new CollidableReference(CollidableMobility.Dynamic, bodyHandle), collider.Material);
         }
     }
     public bool IsGrounded(World world, Entity entity)
@@ -231,10 +232,6 @@ public class BepuPhysicsSystem : IDisposable
 
             Transform transform = world.GetComponent<Transform>(entity);
             BoxCollider collider = world.GetComponent<BoxCollider>(entity);
-            if (collider.IsTrigger)
-            {
-                continue;
-            }
 
             if (world.HasComponent<RigidBody>(entity))
             {
@@ -262,7 +259,65 @@ public class BepuPhysicsSystem : IDisposable
             StaticDescription staticDescription = new StaticDescription(pose, shapeIndex);
             StaticHandle staticHandle = _physicsSimulation.Simulation.Statics.Add(staticDescription);
             _staticHandles.Add(entity.Id, staticHandle);
+            _physicsSimulation.SetMaterial(new CollidableReference(staticHandle), collider.Material);
+            
+            if (collider.IsTrigger)
+            {
+                _physicsSimulation.RegisterTrigger(staticHandle);
+            }
         }
+    }
+    
+    public List<Entity> GetOverlappingEntities(
+        World world, Entity trigger)
+    {
+        List<Entity> overlappingEntities = new();
+
+        if (!_staticHandles.TryGetValue(
+                trigger.Id, out StaticHandle staticHandle)
+            || !_physicsSimulation.Triggers.Contains(staticHandle))
+        {
+            return overlappingEntities;
+        }
+
+        BoxCollider triggerCollider =
+            world.GetComponent<BoxCollider>(trigger);
+
+        Box triggerBox = new(
+            triggerCollider.Size.X,
+            triggerCollider.Size.Y,
+            triggerCollider.Size.Z);
+
+        RigidPose triggerPose =
+            _physicsSimulation.Simulation.Statics[staticHandle].Pose;
+
+        foreach (Entity entity in world.GetEntitiesWith<BoxCollider>())
+        {
+            if (!_bodyHandles.TryGetValue(
+                    entity.Id, out BodyHandle bodyHandle))
+            {
+                continue;
+            }
+
+            BoxCollider collider =
+                world.GetComponent<BoxCollider>(entity);
+
+            Box box = new(
+                collider.Size.X,
+                collider.Size.Y,
+                collider.Size.Z);
+
+            RigidPose pose =
+                _physicsSimulation.Simulation.Bodies[bodyHandle].Pose;
+
+            if (BoxOverlap.Intersects(
+                    triggerBox, triggerPose, box, pose))
+            {
+                overlappingEntities.Add(entity);
+            }
+        }
+
+        return overlappingEntities;
     }
 
     public void Dispose()

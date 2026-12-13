@@ -35,6 +35,11 @@ public class WorldValidator
                 {
                     throw new InvalidDataException($"Entity {entity.Id}: invalid collider or missing transform.");
                 }
+
+                if (!float.IsFinite(collider.Material.Friction) || collider.Material.Friction < 0.0f)
+                {
+                    throw new InvalidDataException($"Entity {entity.Id}: invalid friction");
+                }
             }
             if (hasBody)
             {
@@ -72,9 +77,15 @@ public class WorldValidator
                 }
             }
 
-            if (world.HasComponent<Water>(entity) && (!hasTransform || !hasCollider))
+            if (world.HasComponent<Water>(entity))
             {
-                throw new InvalidDataException($"Entity {entity.Id}: water requires a transform and collider.");
+                if (!hasTransform || !hasCollider
+                                  || !world.GetComponent<BoxCollider>(entity).IsTrigger
+                                  || (hasBody && !world.GetComponent<RigidBody>(entity).IsStatic))
+                {
+                    throw new InvalidDataException(
+                        $"Entity {entity.Id}: water requires a static trigger collider.");
+                }
             }
         }
         return player;

@@ -201,7 +201,7 @@ public class Engine
         _bepuPhysicsSystem.Update(_world, deltaTime);
         _characterControllerSystem.UpdateGroundedState(_world, _bepuPhysicsSystem);
         _moistureSystem.Update(_world, deltaTime);
-        _waterSystem.Update(_world, deltaTime);
+        _waterSystem.Update(_world, _bepuPhysicsSystem, deltaTime);
         _combustionSystem.Update(_world, deltaTime);
         _temperatureSystem.Update(_world, deltaTime);
     }
