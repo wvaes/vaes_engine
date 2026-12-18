@@ -1,8 +1,11 @@
 # V A E S - Engine
 ## About
 
-VAES is a custom 3D game engine written in C# by myself, focused on learning game development.
-Its a long-term project to create my own rpg.
+VAES is a custom 3D game engine written in C# to learn game engine programming and understand how game engines work under the hood.
+
+## Development Status
+
+VAES is currently in early development as a personal game engine.
 
 ## Technology Stack
 
@@ -44,6 +47,3 @@ Its a long-term project to create my own rpg.
 - [x] Engine editor
 
 ```
-## Development Status
-
-VAES is currently in early development as a personal game engine.
